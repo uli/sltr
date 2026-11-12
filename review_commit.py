@@ -125,7 +125,6 @@ def apply_git_args(args):
 if __name__ == '__main__':
     parser = gitargs()
     parser.add_argument('-U', '--diff_lines', type=int, default=15, help='number of diff context lines')
-    parser.add_argument('--raw', action='store_true', help='do not reformat output')
     parser.add_argument('hash', type=str, nargs=1, help='hash of commit to review')
     args = parser.parse_args()
 
@@ -134,16 +133,9 @@ if __name__ == '__main__':
     repo = Repo(args.repo)
 
     cot, answer, verdict, fp, output = review_hash(args, repo, args.hash)
-    if args.raw:
-        if output is not None:
-            with open(args.out, 'w') as f:
-                f.write(fp + output)
-    else:
+
+    if output is not None:
         with open(args.out, 'w') as f:
-            # XXX: bit of a useless format...
-            f.write(cot)
-            f.write('\n===\n')
-            f.write(answer)
-            f.write(f'\n==> {verdict}\n')
+            f.write(fp + output)
     
     sys.exit(0)
