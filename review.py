@@ -47,9 +47,16 @@ def count_tokens(args, prompt):
         sys.exit(12)
 
     if r.status_code == 404:
-        # Strata doesn't have a usable tokenize call (only for messages API),
-        # so we just guess.
-        return int(len(prompt) / 4)
+        # Strata only has a token count call in the messages API, which is
+        # better than nothing.
+        # If that doesn't work either we just guess.
+        try:
+            r = requests.post(_url + '/v1/messages/count_tokens',
+                json = {"messages": [{"role": "user", "content": prompt}]})
+            return r.json()['input_tokens']
+        except:
+            # last resort
+            return int(len(prompt) / 4)
 
     elif r.status_code != 200:
         try:
