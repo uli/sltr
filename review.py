@@ -500,10 +500,14 @@ def complete_raw(args, final_prompt, n_predict=131072, output=''):
                     r.close()
                     return complete_raw(args, final_prompt, n_predict=n_predict, output=output)
 
-        tag, handler = tool_tags.get(args.tool_format)
-        if tag and output.endswith(tag):
-            r.close()
-            return handler(args, final_prompt, n_predict, output)
+        try:
+            tag, handler = tool_tags.get(args.tool_format)
+            if tag and output.endswith(tag):
+                r.close()
+                return handler(args, final_prompt, n_predict, output)
+        except TypeError:
+            # no tool call handler
+            pass
 
         # Workaround for Gemma 4 which sometimes erroneously continues with the answer
         # instead of a tool call after <channel|>.
