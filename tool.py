@@ -101,6 +101,9 @@ def tool_get_function_implementation(args, branch, identifier):
         identifier: Kernel function identifier.
     """
 
+    branch = branch.strip()
+    identifier = identifier.strip()
+
     if args.semcode:
         return do_get_tag_semcode(args, branch, 'f', identifier)
     else:
@@ -115,6 +118,9 @@ def tool_get_struct_definition(args, branch, identifier):
         identifier: Kernel structure identifier (without struct prefix).
     """
 
+    branch = branch.strip()
+    identifier = identifier.strip()
+
     if args.semcode:
         return do_get_tag_semcode(args, branch, 's', identifier)
     else:
@@ -128,6 +134,9 @@ def tool_get_macro_definition(args, branch, identifier):
         branch: Git branch to search.
         identifier: Kernel macro identifier.
     """
+
+    branch = branch.strip()
+    identifier = identifier.strip()
 
     # semcode does not index simple macros, but LLMs query them all the time, leading
     # to a lot of failed requests.
@@ -146,6 +155,9 @@ def tool_get_enum_member_definition(args, branch, identifier):
         identifier: Kernel enum member identifier.
     """
 
+    branch = branch.strip()
+    identifier = identifier.strip()
+
     if args.semcode:
         return do_get_tag_semcode(args, branch, 'e', identifier)
     else:
@@ -160,6 +172,11 @@ def tool_grep_code(args, branch, regex, path):
         regex: Regular expression to search for (minimum 8 characters).
         path: Relative path to file or directory (mandatory).
     """
+
+    branch = branch.strip()
+    regex = regex.strip()
+    path = path.strip()
+
     if len(regex) < 8:
         return 'ERR: regex must be at least 8 characters\n'
 
@@ -199,6 +216,11 @@ def tool_get_excerpt(args, branch, file, start_line, end_line):
         end_line: Last line of excerpt.
     """
 
+    branch = branch.strip()
+    file = file.strip()
+    start = int(start_line)
+    end = int(end_line)
+
     # XXX: Is this necessary when using "git grep"?
     realrepo, realpath = sanitize_path(args, file)
     if realpath is None:
@@ -210,8 +232,6 @@ def tool_get_excerpt(args, branch, file, start_line, end_line):
 
         lines = repo.git.show(branch + ':' + relpath).split('\n')
 
-        start = int(start_line)
-        end = int(end_line)
         if start > end:
             raise ValueError
 
@@ -231,6 +251,9 @@ def tool_replace_text(args, file, old, new):
         old: String to replace (unique exact match).
         new: Replacement string.
     """
+
+    file = file.strip()
+
     try:
         base_dir, abs_path = sanitize_path(args, file)
         if base_dir is None:
@@ -287,6 +310,9 @@ def tool_write_file(args, file, content):
         file: Relative path to file.
         content: Content to write to file.
     """
+
+    file = file.strip()
+
     try:
         base_dir, abs_path = sanitize_path(args, file)
         if base_dir is None:
@@ -306,6 +332,9 @@ def tool_append_to_file(args, file, content):
         file: Relative path to file.
         content: Content to append to file.
     """
+
+    file = file.strip()
+
     try:
         base_dir, abs_path = sanitize_path(args, file)
         if base_dir is None:
@@ -328,13 +357,16 @@ def tool_read_file(args, file, start_line, end_line):
         start_line: First line.
         end_line: Last line.
     """
+
+    file = file.strip()
+    start = int(start_line)
+    end = int(end_line)
+
     try:
         base_dir, abs_path = sanitize_path(args, file)
         if base_dir is None:
             return 'ERR: illegal path\n'
 
-        start = int(start_line)
-        end = int(end_line)
         if start > end:
             raise ValueError
 
@@ -352,6 +384,9 @@ def tool_list_files(args, dir):
     Args:
         dir: Directory to list (relative path)
     """
+
+    dir = dir.strip()
+
     try:
         base_dir, abs_path = sanitize_path(args, dir)
         if base_dir is None:
@@ -374,6 +409,10 @@ def tool_grep(args, regex, path):
         regex: Regular expression to search for (minimum 8 characters).
         path: Relative path to file or directory (mandatory).
     """
+
+    regex = regex.strip()
+    path = path.strip()
+
     realrepo, realpath = sanitize_path(args, path)
     if realpath is None:
         return 'ERR: illegal path\n'
@@ -421,6 +460,9 @@ def tool_read_man_page(args, section, page, start_line, end_line):
         start_line: first line
         end_line: last line
     """
+
+    section = section.strip()
+    page = page.strip()
 
     if MAN_SECTION_RE.match(str(section)) is None:
         return 'ERR: illegal man section\n'

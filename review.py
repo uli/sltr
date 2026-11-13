@@ -170,8 +170,8 @@ def execute_tool_calls(args, calls, registry=TOOL_REGISTRY):
             results.append(f"ERR: undefined function '{func_name}'")
             continue
 
-        if 'branch' in params and params['branch'] not in args.branches:
-            results.append(f"ERR: invalid branch '{params['branch']}'")
+        if 'branch' in params and params['branch'].strip() not in args.branches:
+            results.append(f"ERR: invalid branch '{params['branch'].strip()}'")
             continue
 
         func_params = inspect.signature(registry[func_name]).parameters
@@ -196,7 +196,7 @@ def log_tool(s):
 
 def parse_qwen3x_tool_call(text):
     func_pattern = re.compile(r'<function\s*=\s*([^>]+)\s*>\s*(.*?)\s*</function>', re.DOTALL)
-    param_pattern = re.compile(r'<parameter\s*=\s*([^>]+)\s*>\s*(.*?)\s*</parameter>', re.DOTALL)
+    param_pattern = re.compile(r'<parameter\s*=\s*([^>]+)\s*>\n?(.*?)</parameter>', re.DOTALL)
 
     results = []
     for func_match in func_pattern.finditer(text):
@@ -206,7 +206,7 @@ def parse_qwen3x_tool_call(text):
         parameters = {}
         for param_match in param_pattern.finditer(body):
             param_name = param_match.group(1).strip()
-            param_value = param_match.group(2).strip()
+            param_value = param_match.group(2)
             parameters[param_name] = param_value
 
         results.append({
