@@ -353,6 +353,13 @@ def correct_log(wrong, correct):
     log(2, f'\033[31m{correct}\033[0m')
     sys.stderr.flush()
 
+tool_tags = {
+    "qwen": ("</tool_call>", handle_qwen3x_tool_call),
+    "mistral": ("</s>", handle_mistral_tool_call),
+    "glm": ("</tool_call>", handle_glm_tool_call),
+    "gemma": ("<tool_call|>", handle_gemma_tool_call),
+}
+
 def complete_raw(args, final_prompt, n_predict=131072, output=''):
     """
     Sends a prompt to the server for completion, monitoring the output to handle
@@ -366,6 +373,12 @@ def complete_raw(args, final_prompt, n_predict=131072, output=''):
 
     toks = count_tokens(args, final_prompt + output)
 
+    stop_tags = ['</resume_context>']
+    try:
+        stop_tags.append(tool_tags[args.tool_format][0])
+    except KeyError:
+        pass
+
     try:
         if args.vllm == False:
             # llama.cpp API
@@ -375,7 +388,6 @@ def complete_raw(args, final_prompt, n_predict=131072, output=''):
                     'n_keep': 0,
                     'n_predict': args.max_tokens - toks,
                     'cache_prompt': True,
-                    'stop': ["<|end_of_sentence|>", "<|User|>", "<|im_start|>user", "<|im_end|>", "<|endoftext|>"],
                     'stream': True
                 } | args.overrides, stream=True)
         else:
@@ -420,6 +432,19 @@ def complete_raw(args, final_prompt, n_predict=131072, output=''):
                         sys.stderr.flush()
         except KeyError:
             return output + f"\nABORT: Failed to parse server response: {line}\n"
+
+        # Detect tokens we need to act upon in the tail of the output and
+        # strip excess generations following them.
+        # Simply checking if the output ends with these tokens has turned
+        # out to be insufficient because of MTP (or perhaps other effects
+        # I'm not aware of).
+        # (Using the "stop" API parameter doesn't work because it doesn't
+        # tell us what the token stopped at actually is.)
+        tail = output[-32:]
+        for tag in stop_tags:
+            if tag not in tail:
+                continue
+            output = output[:output.rfind(tag) + len(tag)]
 
         if args.budget == True and output.endswith('</resume_context>'):
             resume_context = output.split('<resume_context>')[-1].split('</resume_context>')[0]
@@ -468,18 +493,10 @@ def complete_raw(args, final_prompt, n_predict=131072, output=''):
                     r.close()
                     return complete_raw(args, final_prompt, n_predict=n_predict, output=output)
 
-        if args.tool_format == 'qwen' and output.endswith('</tool_call>'):
+        tag, handler = tool_tags.get(args.tool_format)
+        if tag and output.endswith(tag):
             r.close()
-            return handle_qwen3x_tool_call(args, final_prompt, n_predict, output)
-        elif args.tool_format == 'mistral' and output.endswith('</s>'):
-            r.close()
-            return handle_mistral_tool_call(args, final_prompt, n_predict, output)
-        elif args.tool_format == 'glm' and output.endswith('</tool_call>'):
-            r.close()
-            return handle_glm_tool_call(args, final_prompt, n_predict, output)
-        elif args.tool_format == 'gemma' and output.endswith('<tool_call|>'):
-            r.close()
-            return handle_gemma_tool_call(args, final_prompt, n_predict, output)
+            return handler(args, final_prompt, n_predict, output)
 
         # Workaround for Gemma 4 which sometimes erroneously continues with the answer
         # instead of a tool call after <channel|>.
