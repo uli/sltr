@@ -299,6 +299,27 @@ def tool_write_file(args, file, content):
         return f'ERR: {exc}\n'
 
 
+def tool_append_to_file(args, file, content):
+    """Append text to a file.
+
+    Args:
+        file: Relative path to file.
+        content: Content to append to file.
+    """
+    try:
+        base_dir, abs_path = sanitize_path(args, file)
+        if base_dir is None:
+            return 'ERR: illegal path\n'
+
+        with Path(abs_path).open('a', encoding='utf-8') as f:
+            f.write(content)
+
+        return '[success]\n'
+
+    except Exception as exc:
+        return f'ERR: {exc}\n'
+
+
 def tool_read_file(args, file, start_line, end_line):
     """Read part of a file.
 
