@@ -242,7 +242,7 @@ def handle_qwen3x_tool_call(args, final_prompt, n_predict, output):
     log_tool(tool_res)
 
     # resume generation
-    return complete_raw(args, final_prompt, n_predict=n_predict, output=output)
+    return output
 
 def handle_mistral_tool_call(args, final_prompt, n_predict, output):
     # XXX: super-dodgy
@@ -281,11 +281,11 @@ def handle_mistral_tool_call(args, final_prompt, n_predict, output):
         output += tool_res
         log_tool(tool_res)
         # resume generation
-        return complete_raw(args, final_prompt, n_predict=n_predict, output=output)
+        return output
     else:
         # not a tool call -> end of text
         log(2, '\n')
-        return output
+        return None
 
 def handle_glm_tool_call(args, final_prompt, n_predict, output):
     try:
@@ -311,7 +311,7 @@ def handle_glm_tool_call(args, final_prompt, n_predict, output):
     log_tool(tool_res)
 
     # resume generation
-    return complete_raw(args, final_prompt, n_predict=n_predict, output=output)
+    return output
 
 def handle_gemma_tool_call(args, final_prompt, n_predict, output):
     try:
@@ -341,7 +341,7 @@ def handle_gemma_tool_call(args, final_prompt, n_predict, output):
     log_tool(tool_res)
 
     # resume generation
-    return complete_raw(args, final_prompt, n_predict=n_predict, output=output)
+    return output
 
 def is_looping(s, min_len=32, min_repeats=10, max_len=1024):
     """
@@ -367,178 +367,193 @@ tool_tags = {
     "gemma": ("<tool_call|>", handle_gemma_tool_call),
 }
 
+class RestartComplete(Exception): pass
+
 def complete_raw(args, final_prompt, n_predict=131072, output=''):
     """
     Sends a prompt to the server for completion, monitoring the output to handle
     tool calls and exceptions
     """
 
-    def replace_tail(wrong, correct):
-        nonlocal output
-        correct_log(wrong, correct)
-        output = output[:-len(wrong)] + correct
-
-    toks = count_tokens(args, final_prompt + output)
-
-    stop_tags = ['</resume_context>']
-    try:
-        stop_tags.append(tool_tags[args.tool_format][0])
-    except KeyError:
-        pass
-
-    try:
-        if args.vllm == False:
-            # llama.cpp API
-            r = requests.post(url(args.host, args.port) + '/completion',
-                json={
-                    'prompt': final_prompt + output,
-                    'n_keep': 0,
-                    'n_predict': args.max_tokens - toks,
-                    'cache_prompt': True,
-                    'stream': True
-                } | args.overrides, stream=True)
-        else:
-            # vLLM API
-            # XXX: we may have to translate some overrides
-            r = requests.post(url(args.host, args.port) + '/v1/completions',
-                json={
-                    'prompt': final_prompt + output,
-                    'max_tokens': args.max_tokens - toks,
-                    'cache_prompt': True,
-                    'stream': True,
-                    'extra_body': args.overrides,
-                }, stream=True)
-
-            if r.status_code != 200:
-                return output + f"\nABORT: Request error {r.status_code}: {r.json()}"
-
-    except Exception as e:
-        return output + f"\nABORT: Failed to send request: {e}\n"
-
-    for line in r.iter_lines():
+    while True:
         try:
-            if args.vllm == False:
-                # llama.cpp response
-                if line.startswith(b'data:'):
-                    js = json.loads(line[6:])
-                    output += js['content']
-                    toks += 1
-                    if args.verbose > 1:
-                        sys.stderr.write(js['content'])
-                        sys.stderr.flush()
-            else:
-                # vLLM response
-                if line.startswith(b'data: [DONE]'):
-                    break
-                if line.startswith(b'data:'):
-                    text = json.loads(line[6:].decode('utf-8'))['choices'][0]['text']
-                    output += text
-                    toks += 1
-                    if args.verbose > 1:
-                        sys.stderr.write(text)
-                        sys.stderr.flush()
-        except KeyError:
-            return output + f"\nABORT: Failed to parse server response: {line}\n"
+            def replace_tail(wrong, correct):
+                nonlocal output
+                correct_log(wrong, correct)
+                output = output[:-len(wrong)] + correct
 
-        # Detect tokens we need to act upon in the tail of the output and
-        # strip excess generations following them.
-        # Simply checking if the output ends with these tokens has turned
-        # out to be insufficient because of MTP (or perhaps other effects
-        # I'm not aware of).
-        # (Using the "stop" API parameter doesn't work because it doesn't
-        # tell us what the token stopped at actually is.)
-        tail = output[-32:]
-        for tag in stop_tags:
-            if tag not in tail:
-                continue
-            output = output[:output.rfind(tag) + len(tag)]
+            toks = count_tokens(args, final_prompt + output)
 
-        if args.budget == True and output.endswith('</resume_context>'):
-            resume_context = output.split('<resume_context>')[-1].split('</resume_context>')[0]
-            if '<resume_context>' in final_prompt:
-                fpp = final_prompt.split('<resume_context>', 1)[0]
-                fps = final_prompt.split('</resume_context>', 1)[1]
-            else:
-                final_prompt += f'\n\n{args.end_think}\n\nI am resuming a previous run. This is the context from which I will continue my reasoning:\n\n<resume_context>\n'
-                final_prompt += resume_context
-                final_prompt += f'\n</resume_context>\nI will now continue my analysis.\n\n{args.think}\n'
+            stop_tags = ['</resume_context>']
+            try:
+                stop_tags.append(tool_tags[args.tool_format][0])
+            except KeyError:
+                pass
 
-            log(2, f'\033[32m{final_prompt}\033[0m')
+            try:
+                if args.vllm == False:
+                    # llama.cpp API
+                    r = requests.post(url(args.host, args.port) + '/completion',
+                        json={
+                            'prompt': final_prompt + output,
+                            'n_keep': 0,
+                            'n_predict': args.max_tokens - toks,
+                            'cache_prompt': True,
+                            'stream': True
+                        } | args.overrides, stream=True)
+                else:
+                    # vLLM API
+                    # XXX: we may have to translate some overrides
+                    r = requests.post(url(args.host, args.port) + '/v1/completions',
+                        json={
+                            'prompt': final_prompt + output,
+                            'max_tokens': args.max_tokens - toks,
+                            'cache_prompt': True,
+                            'stream': True,
+                            'extra_body': args.overrides,
+                        }, stream=True)
 
-            if count_tokens(args, final_prompt) > args.max_tokens * 0.9:
-                err_msg = '\nABORT: giving up, prompt exceeds reasoning threshold\n'
-                log(2, f'\033[31m{err_msg}\033[0m')
-                return output + err_msg
+                    if r.status_code != 200:
+                        return output + f"\nABORT: Request error {r.status_code}: {r.json()}"
 
-            r.close()
-            return complete_raw(args, final_prompt, n_predict=n_predict)
+            except Exception as e:
+                return output + f"\nABORT: Failed to send request: {e}\n"
 
-        elif args.budget == True and toks > args.max_tokens * 0.9 and '<resume_context>' not in output:
-            end_context = f'\n\nReasoning budget exhausted. I must give a condensed summary of my progress, enclosed in <resume_context> </resume_context> tags, that will allow me to continue the task.\n\n{args.end_think}\n\n<resume_context>\n'
-            log(2, f'\033[32m{end_context}\033[0m')
-            output += end_context
-            r.close()
-            return complete_raw(args, final_prompt, n_predict=n_predict, output=output)
-
-        # terminate Phi-4 rambling early
-        if output.count('produce final answer') > 20:
-            return output + "\nABORT: excessive rambling\n"
-        # terminate endless repetition
-        if is_looping(output):
-            return output + f"\nABORT: endless generation\n"
-
-        # CoT corrections
-        for correct, wrongs in args.corrections.items():
-            for wrong in wrongs:
-                if output.endswith(wrong):
-                    if correct.startswith('APPEND:'):
-                        log(2, f'\033[32m{correct[7:]}\033[0m')
-                        sys.stderr.flush()
-                        output += correct[7:]
+            for line in r.iter_lines():
+                try:
+                    if args.vllm == False:
+                        # llama.cpp response
+                        if line.startswith(b'data:'):
+                            js = json.loads(line[6:])
+                            output += js['content']
+                            toks += 1
+                            if args.verbose > 1:
+                                sys.stderr.write(js['content'])
+                                sys.stderr.flush()
                     else:
-                        replace_tail(wrong, correct)
+                        # vLLM response
+                        if line.startswith(b'data: [DONE]'):
+                            break
+                        if line.startswith(b'data:'):
+                            text = json.loads(line[6:].decode('utf-8'))['choices'][0]['text']
+                            output += text
+                            toks += 1
+                            if args.verbose > 1:
+                                sys.stderr.write(text)
+                                sys.stderr.flush()
+                except KeyError:
+                    return output + f"\nABORT: Failed to parse server response: {line}\n"
+
+                # Detect tokens we need to act upon in the tail of the output and
+                # strip excess generations following them.
+                # Simply checking if the output ends with these tokens has turned
+                # out to be insufficient because of MTP (or perhaps other effects
+                # I'm not aware of).
+                # (Using the "stop" API parameter doesn't work because it doesn't
+                # tell us what the token stopped at actually is.)
+                tail = output[-32:]
+                for tag in stop_tags:
+                    if tag not in tail:
+                        continue
+                    output = output[:output.rfind(tag) + len(tag)]
+
+                if args.budget == True and output.endswith('</resume_context>'):
+                    resume_context = output.split('<resume_context>')[-1].split('</resume_context>')[0]
+                    if '<resume_context>' in final_prompt:
+                        fpp = final_prompt.split('<resume_context>', 1)[0]
+                        fps = final_prompt.split('</resume_context>', 1)[1]
+                    else:
+                        final_prompt += f'\n\n{args.end_think}\n\nI am resuming a previous run. This is the context from which I will continue my reasoning:\n\n<resume_context>\n'
+                        final_prompt += resume_context
+                        final_prompt += f'\n</resume_context>\nI will now continue my analysis.\n\n{args.think}\n'
+
+                    log(2, f'\033[32m{final_prompt}\033[0m')
+
+                    if count_tokens(args, final_prompt) > args.max_tokens * 0.9:
+                        err_msg = '\nABORT: giving up, prompt exceeds reasoning threshold\n'
+                        log(2, f'\033[31m{err_msg}\033[0m')
+                        return output + err_msg
+
                     r.close()
-                    return complete_raw(args, final_prompt, n_predict=n_predict, output=output)
+                    output = ''
+                    raise RestartComplete()
 
-        try:
-            tag, handler = tool_tags.get(args.tool_format)
-            if tag and output.endswith(tag):
-                r.close()
-                return handler(args, final_prompt, n_predict, output)
-        except TypeError:
-            # no tool call handler
-            pass
+                elif args.budget == True and toks > args.max_tokens * 0.9 and '<resume_context>' not in output:
+                    end_context = f'\n\nReasoning budget exhausted. I must give a condensed summary of my progress, enclosed in <resume_context> </resume_context> tags, that will allow me to continue the task.\n\n{args.end_think}\n\n<resume_context>\n'
+                    log(2, f'\033[32m{end_context}\033[0m')
+                    output += end_context
+                    r.close()
+                    raise RestartComplete()
 
-        # Workaround for Gemma 4 which sometimes erroneously continues with the answer
-        # instead of a tool call after <channel|>.
-        # This is a bit more convoluted that I wish it would be because we don't want
-        # to preemptively generate a <|tool_call> tag because that means we would
-        # have to reprompt twice (instead of once) for each call. So we wait until the
-        # model actually screwed up and correct it after the fact.
-        if args.gemma == True:
-            last_line = output.split('\n')[-1]
-            # We are looking for lines that say "Let me use tool blabla<channel|>Okay, I'm done."
-            # i.e. lines that suggest the model intended to call a tool but failed.
-            if '<channel|>' in last_line and not last_line.endswith('<channel|>') and not '<|tool_call>' in last_line:
-                before, after = last_line.split('<channel|>', 1)
-                # Check for keywords ahead of the end-of-channel tag that suggest a tool call.
-                for kw in [' search ', ' check', ' try ', ' find ', 'definition', 'verify',
-                           ' use ', "et's see", 'implementation', 'defined']:
-                    if kw in before:
-                        # Scrap everything after the end-of-channel tag and insert a tool call instead.
-                        # (The model will reliably fill in the details.)
-                        replace_tail(after, '<|tool_call>')
+                # terminate Phi-4 rambling early
+                if output.count('produce final answer') > 20:
+                    return output + "\nABORT: excessive rambling\n"
+                # terminate endless repetition
+                if is_looping(output):
+                    return output + f"\nABORT: endless generation\n"
+
+                # CoT corrections
+                for correct, wrongs in args.corrections.items():
+                    for wrong in wrongs:
+                        if output.endswith(wrong):
+                            if correct.startswith('APPEND:'):
+                                log(2, f'\033[32m{correct[7:]}\033[0m')
+                                sys.stderr.flush()
+                                output += correct[7:]
+                            else:
+                                replace_tail(wrong, correct)
+                            r.close()
+                            raise RestartComplete()
+
+                try:
+                    tag, handler = tool_tags.get(args.tool_format)
+                    if tag and output.endswith(tag):
                         r.close()
-                        return complete_raw(args, final_prompt, n_predict=n_predict, output=output)
+                        new_output = handler(args, final_prompt, n_predict, output)
+                        if new_output is None:
+                            return output
+                        else:
+                            output = new_output
+                            raise RestartComplete()
+                except TypeError:
+                    # no tool call handler
+                    pass
 
-        # Gemma 4 sometimes ends its turn without closing the thinking channel, thus depriving
-        # us of a proper answer. Detect and fix it.
-        if args.gemma == True and output.endswith('<turn|>'):
-            last_channel = output.split('<|channel>thought')[-1]
-            if '<channel|>' not in last_channel:
-                replace_tail('<turn|>', '<channel|>')
-                r.close()
-                return complete_raw(args, final_prompt, n_predict=n_predict, output=output)
+                # Workaround for Gemma 4 which sometimes erroneously continues with the answer
+                # instead of a tool call after <channel|>.
+                # This is a bit more convoluted that I wish it would be because we don't want
+                # to preemptively generate a <|tool_call> tag because that means we would
+                # have to reprompt twice (instead of once) for each call. So we wait until the
+                # model actually screwed up and correct it after the fact.
+                if args.gemma == True:
+                    last_line = output.split('\n')[-1]
+                    # We are looking for lines that say "Let me use tool blabla<channel|>Okay, I'm done."
+                    # i.e. lines that suggest the model intended to call a tool but failed.
+                    if '<channel|>' in last_line and not last_line.endswith('<channel|>') and not '<|tool_call>' in last_line:
+                        before, after = last_line.split('<channel|>', 1)
+                        # Check for keywords ahead of the end-of-channel tag that suggest a tool call.
+                        for kw in [' search ', ' check', ' try ', ' find ', 'definition', 'verify',
+                                   ' use ', "et's see", 'implementation', 'defined']:
+                            if kw in before:
+                                # Scrap everything after the end-of-channel tag and insert a tool call instead.
+                                # (The model will reliably fill in the details.)
+                                replace_tail(after, '<|tool_call>')
+                                r.close()
+                                raise RestartComplete()
+
+                # Gemma 4 sometimes ends its turn without closing the thinking channel, thus depriving
+                # us of a proper answer. Detect and fix it.
+                if args.gemma == True and output.endswith('<turn|>'):
+                    last_channel = output.split('<|channel>thought')[-1]
+                    if '<channel|>' not in last_channel:
+                        replace_tail('<turn|>', '<channel|>')
+                        r.close()
+                        raise RestartComplete()
+
+        except RestartComplete:
+            continue
+
+        break
 
     log(2, '\n')
 
