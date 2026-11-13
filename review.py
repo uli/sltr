@@ -462,6 +462,7 @@ def complete_raw(args, final_prompt, n_predict=131072, output=''):
                     if '<resume_context>' in final_prompt:
                         fpp = final_prompt.split('<resume_context>', 1)[0]
                         fps = final_prompt.split('</resume_context>', 1)[1]
+                        final_prompt = fpp + '<resume_context>' + resume_context + '</resume_context>' + fps
                     else:
                         final_prompt += f'\n\n{args.end_think}\n\nI am resuming a previous run. This is the context from which I will continue my reasoning:\n\n<resume_context>\n'
                         final_prompt += resume_context
