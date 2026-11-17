@@ -5,9 +5,11 @@
 
 from tools.fuzzy_patch import parse_patch, group_patches, apply_groups
 from typing import Any, get_args, get_origin, get_type_hints
+from contextlib import redirect_stdout, redirect_stderr
 from docstring_parser import parse
 from git import Repo, exc
 from pathlib import Path
+from io import StringIO
 import subprocess
 import inspect
 import json
@@ -304,13 +306,18 @@ def tool_apply_patch(args, diff):
     if not groups:
         return 'ERR: No files to patch.\n'
 
-    ok = apply_groups(
-        groups,
-        directory=args.repo,
-        max_fuzz=1,
-    )
+    output_buffer = StringIO()
+    with redirect_stdout(output_buffer), redirect_stderr(output_buffer):
+        ok = apply_groups(
+            groups,
+            directory=args.repo,
+            max_fuzz=1,
+            write_rej=False
+        )
 
-    return '[success]\n' if ok else 'ERR: Failed to apply patch.\n'
+    response = output_buffer.getvalue()
+
+    return response + '[success]\n' if ok else response + 'ERR: Failed to apply patch:\n'
 
 
 def tool_write_file(args, file, content):
