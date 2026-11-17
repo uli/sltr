@@ -229,6 +229,12 @@ def handle_qwen3x_tool_call(args, final_prompt, n_predict, output):
     except:
         response = "ERROR: Failed to parse tool call."
 
+    ct = count_tokens(args, output + response)
+    if ct > args.max_tokens * args.budget_tool:
+        response = "ERROR: Tool output size exceeds token budget."
+    else:
+        log(3, f'\n\033[35m{args.max_tokens-ct} tokens left\033[0m\n')
+
     # XXX: Sometimes generation stops around tool calls. Often it
     # stops after the tool response, which seemingly can be
     # mitigated by adding the <think> tag to the response. Sometimes
@@ -272,6 +278,9 @@ def handle_mistral_tool_call(args, final_prompt, n_predict, output):
             except:
                 response = 'ERROR: Failed to parse tool call.'
 
+        if count_tokens(args, output + response) > args.max_tokens * args.budget_tool:
+            response = "ERROR: Tool output exceeding token budget."
+
         # The tool response is supposed to be wrapped in json, but I
         # think that the heavy quoting required would transform the text so
         # much that it would be detrimental to the quality of the output.
@@ -302,6 +311,10 @@ def handle_glm_tool_call(args, final_prompt, n_predict, output):
             call['parameters'][ident] = value
 
         response = execute_tool_calls(args, [call])[0]
+
+        if count_tokens(args, output + response) > args.max_tokens * args.budget_tool:
+            response = "ERROR: Tool output exceeding token budget."
+
     except:
         response = 'ERROR: Failed to parse tool call.'
 
@@ -332,6 +345,10 @@ def handle_gemma_tool_call(args, final_prompt, n_predict, output):
             call['parameters'][arg_name] = val
 
         response = execute_tool_calls(args, [call])[0]
+
+        if count_tokens(args, output + response) > args.max_tokens * args.budget_tool:
+            response = "ERROR: Tool output exceeding token budget."
+
     except Exception as e:
         response = f"ERROR: failed to parse tool call: {e}"
 
@@ -599,6 +616,7 @@ def stdargs():
     parser.add_argument('--think', type=str, default='<think>', help='start-of-CoT tag')
     parser.add_argument('--end_think', type=str, default='</think>', help='end-of-CoT tag')
     parser.add_argument('--budget', action='store_true', help='enable reasoning budget enforcement')
+    parser.add_argument('--budget_tool', type=float, default=0.95, help='max context fill for tool calls')
     parser.add_argument('--budget_reason', type=float, default=0.9, help='max context fill for reasoning')
     parser.add_argument('--ai_path', type=str, default=ai_path, help='autoreview base directory')
     parser.add_argument('--no_filter', action='store_true', help='do not remove developer information from commit')
