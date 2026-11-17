@@ -372,6 +372,9 @@ def tool_read_file(args, file, start_line, end_line):
     start = int(start_line)
     end = int(end_line)
 
+    if start > end:
+        return 'ERR: illegal range\n'
+
     try:
         base_dir, abs_path = sanitize_path(args, file)
         if base_dir is None:
@@ -482,6 +485,9 @@ def tool_read_man_page(args, section, page, start_line, end_line):
 
     start = int(start_line)
     end = int(end_line)
+
+    if start > end:
+        return 'ERR: illegal range\n'
 
     # Neutralize any funny stuff inherited from the environment.
     env = dict(os.environ)
