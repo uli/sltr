@@ -470,7 +470,7 @@ def complete_raw(args, final_prompt, n_predict=131072, output=''):
 
                     log(2, f'\033[32m{final_prompt}\033[0m')
 
-                    if count_tokens(args, final_prompt) > args.max_tokens * 0.9:
+                    if count_tokens(args, final_prompt) > args.max_tokens * args.budget_reason:
                         err_msg = '\nABORT: giving up, prompt exceeds reasoning threshold\n'
                         log(2, f'\033[31m{err_msg}\033[0m')
                         return output + err_msg
@@ -479,7 +479,7 @@ def complete_raw(args, final_prompt, n_predict=131072, output=''):
                     output = ''
                     raise RestartComplete()
 
-                elif args.budget == True and toks > args.max_tokens * 0.9 and '<resume_context>' not in output:
+                elif args.budget == True and toks > args.max_tokens * args.budget_reason and '<resume_context>' not in output:
                     end_context = f'\n\nReasoning budget exhausted. I must give a condensed summary of my progress, enclosed in <resume_context> </resume_context> tags, that will allow me to continue the task.\n\n{args.end_think}\n\n<resume_context>\n'
                     log(2, f'\033[32m{end_context}\033[0m')
                     output += end_context
@@ -599,6 +599,7 @@ def stdargs():
     parser.add_argument('--think', type=str, default='<think>', help='start-of-CoT tag')
     parser.add_argument('--end_think', type=str, default='</think>', help='end-of-CoT tag')
     parser.add_argument('--budget', action='store_true', help='enable reasoning budget enforcement')
+    parser.add_argument('--budget_reason', type=float, default=0.9, help='max context fill for reasoning')
     parser.add_argument('--ai_path', type=str, default=ai_path, help='autoreview base directory')
     parser.add_argument('--no_filter', action='store_true', help='do not remove developer information from commit')
     parser.add_argument('--no_prompt_comments', action='store_true', help='do not remove lines starting with # from prompts')
