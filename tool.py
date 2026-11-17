@@ -284,6 +284,13 @@ def tool_apply_patch(args, diff):
     Args:
         diff: Unified diff.
     """
+
+    # It is normally a good idea to strip leading and trailing LFs, but if a
+    # trailing LF is missing in a diff and it's the last line, no LF will be
+    # added to the file patched, which is almost never what you want.
+    if not diff.endswith('\n'):
+        diff += '\n'
+
     patches = parse_patch(diff)
 
     if not patches:

@@ -196,7 +196,7 @@ def log_tool(s):
 
 def parse_qwen3x_tool_call(text):
     func_pattern = re.compile(r'<function\s*=\s*([^>]+)\s*>\s*(.*?)\s*</function>', re.DOTALL)
-    param_pattern = re.compile(r'<parameter\s*=\s*([^>]+)\s*>\n?(.*?)</parameter>', re.DOTALL)
+    param_pattern = re.compile(r'<parameter\s*=\s*([^>]+)\s*>\n?(.*?)\n?</parameter>', re.DOTALL)
 
     results = []
     for func_match in func_pattern.finditer(text):
