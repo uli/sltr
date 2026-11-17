@@ -221,6 +221,9 @@ def tool_get_excerpt(args, branch, file, start_line, end_line):
     start = int(start_line)
     end = int(end_line)
 
+    if start > end:
+        return 'ERR: illegal range\n'
+
     # XXX: Is this necessary when using "git grep"?
     realrepo, realpath = sanitize_path(args, file)
     if realpath is None:
