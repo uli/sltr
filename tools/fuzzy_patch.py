@@ -646,7 +646,7 @@ def write_rej(path, hunk, directory="."):
                 f.write("+" + content + "\n")
 
 
-def patch_file(path, hunks, dry_run=False, is_new=False, max_fuzz=3, directory="."):
+def patch_file(path, hunks, dry_run=False, is_new=False, max_fuzz=3, directory=".", do_write_rej=True):
     """
     Apply a list of hunks to a file.
 
@@ -689,7 +689,7 @@ def patch_file(path, hunks, dry_run=False, is_new=False, max_fuzz=3, directory="
                 "  Hunk FAILED (old_start {})".format(hunk.old_start),
                 file=sys.stderr,
             )
-            if not dry_run:
+            if not dry_run and do_write_rej:
                 try:
                     write_rej(path, hunk, directory)
                 except OSError:
@@ -734,7 +734,7 @@ def patch_file(path, hunks, dry_run=False, is_new=False, max_fuzz=3, directory="
     return True
 
 
-def apply_groups(groups, directory=".", max_fuzz=3, dry_run=False):
+def apply_groups(groups, directory=".", max_fuzz=3, dry_run=False, write_rej=True):
     """Apply all grouped file patches."""
     ok = True
 
