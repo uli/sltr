@@ -64,6 +64,8 @@ A patch must not be backported (IGNORE) if:
 - it fixes cosmetic issues only, such as typos or spurious warnings
 - it changes the semantics of kernel interfaces visible from userspace if userspace can reasonably be believed to rely on these semantics
 - it fixes an issue that exclusively affects kernels compiled with Clang/LLVM
+- it exclusively fixes an issue caused by a GFP_KERNEL memory allocation failure
+- it exclusively fixes an issue in the error path during device probing
 
 As your answer, give one or two sentences explaining your reasoning.
 # Make it easier to manually review if the analysis is valid.
@@ -74,6 +76,11 @@ Add a single-line (max. 40 words) summary of the verdict in <summary> </summary>
 # The diffs produced by Qwen 3.8 are often slightly malformed, enough that
 # GNU patch complains and won't process them. Use tools/fuzzy_patch.py
 # to apply them.
+#
+# Experiments providing sed and diff tools to produce the unified diff
+# instead of having the model write it from scratch have been unsuccessful
+# in that they did not reduce the total token count but did increase the
+# formatting error rate.
 #
 If applicable, write out a modified version of the patch that applies to the {branch_0} code base:
 - body only, no commit message
