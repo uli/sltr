@@ -229,7 +229,7 @@ def handle_qwen3x_tool_call(args, final_prompt, n_predict, output):
     except:
         response = "ERROR: Failed to parse tool call."
 
-    ct = count_tokens(args, output + response)
+    ct = count_tokens(args, final_prompt + output + response)
     if ct > args.max_tokens * args.budget_tool:
         response = "ERROR: Tool output size exceeds token budget."
     else:
@@ -278,7 +278,7 @@ def handle_mistral_tool_call(args, final_prompt, n_predict, output):
             except:
                 response = 'ERROR: Failed to parse tool call.'
 
-        if count_tokens(args, output + response) > args.max_tokens * args.budget_tool:
+        if count_tokens(args, final_prompt + output + response) > args.max_tokens * args.budget_tool:
             response = "ERROR: Tool output exceeding token budget."
 
         # The tool response is supposed to be wrapped in json, but I
@@ -312,7 +312,7 @@ def handle_glm_tool_call(args, final_prompt, n_predict, output):
 
         response = execute_tool_calls(args, [call])[0]
 
-        if count_tokens(args, output + response) > args.max_tokens * args.budget_tool:
+        if count_tokens(args, final_prompt + output + response) > args.max_tokens * args.budget_tool:
             response = "ERROR: Tool output exceeding token budget."
 
     except:
@@ -346,7 +346,7 @@ def handle_gemma_tool_call(args, final_prompt, n_predict, output):
 
         response = execute_tool_calls(args, [call])[0]
 
-        if count_tokens(args, output + response) > args.max_tokens * args.budget_tool:
+        if count_tokens(args, final_prompt + output + response) > args.max_tokens * args.budget_tool:
             response = "ERROR: Tool output exceeding token budget."
 
     except Exception as e:
