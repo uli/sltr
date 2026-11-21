@@ -167,11 +167,11 @@ def execute_tool_calls(args, calls, registry=TOOL_REGISTRY):
         params = call['parameters']
 
         if func_name not in registry:
-            results.append(f"ERR: undefined function '{func_name}'")
+            results.append(f"ERROR: undefined function '{func_name}'")
             continue
 
         if 'branch' in params and params['branch'].strip() not in args.branches:
-            results.append(f"ERR: invalid branch '{params['branch'].strip()}'")
+            results.append(f"ERROR: invalid branch '{params['branch'].strip()}'")
             continue
 
         func_params = inspect.signature(registry[func_name]).parameters
@@ -187,7 +187,7 @@ def execute_tool_calls(args, calls, registry=TOOL_REGISTRY):
             # error message may contain absolute paths, which are none of
             # the LLM's business
             err = str(e).replace(os.path.realpath(args.repo), '<repo>')
-            results.append(f"ERR: error executing '{func_name}': {err}")
+            results.append(f"ERROR: error executing '{func_name}': {err}")
 
     return results
 

@@ -41,7 +41,7 @@ def do_get_tag(args, branch, type, identifier):
     """Retrieves a tag using cliptags.sh."""
 
     if branch != args.branches[0]:
-        return f"ERR: tool not available for branch {branch}\n"
+        return f"ERROR: tool not available for branch {branch}\n"
 
     clip = subprocess.Popen(
         [os.path.join(args.ai_path, 'cliptags.sh'), args.tag_file],
@@ -90,7 +90,7 @@ def do_get_tag_semcode(args, branch, type, identifier):
 
     # discard excessively long output to prevent review FAILs
     if len(response) > args.max_tokens * 4 / 5:
-        response = 'ERR: output too long\n'
+        response = 'ERROR: output too long\n'
 
     return response
 
@@ -180,11 +180,11 @@ def tool_grep_code(args, branch, regex, path):
     path = path.strip()
 
     if len(regex) < 8:
-        return 'ERR: regex must be at least 8 characters\n'
+        return 'ERROR: regex must be at least 8 characters\n'
 
     realrepo, realpath = sanitize_path(args, path)
     if realpath is None:
-        return 'ERR: illegal path\n'
+        return 'ERROR: illegal path\n'
 
     relpath = os.path.relpath(realpath, realrepo)
 
@@ -204,7 +204,7 @@ def tool_grep_code(args, branch, regex, path):
 
     # discard excessively long output to prevent review FAILs
     if len(out) > args.max_tokens * 4 / 5:
-        out = 'ERR: output too long\n'
+        out = 'ERROR: output too long\n'
 
     return out
 
@@ -224,12 +224,12 @@ def tool_get_excerpt(args, branch, file, start_line, end_line):
     end = int(end_line)
 
     if start > end:
-        return 'ERR: illegal range\n'
+        return 'ERROR: illegal range\n'
 
     # XXX: Is this necessary when using "git grep"?
     realrepo, realpath = sanitize_path(args, file)
     if realpath is None:
-        return 'ERR: illegal path\n'
+        return 'ERROR: illegal path\n'
 
     try:
         repo = Repo(args.repo)
@@ -243,9 +243,9 @@ def tool_get_excerpt(args, branch, file, start_line, end_line):
         return '\n'.join(lines[start-1:end]) + '\n'
 
     except FileNotFoundError:
-        return 'ERR: file not found\n'
+        return 'ERROR: file not found\n'
     except ValueError:
-        return 'ERR: illegal range\n'
+        return 'ERROR: illegal range\n'
 
 
 def tool_replace_text(args, file, old, new):
@@ -272,9 +272,9 @@ def tool_replace_text(args, file, old, new):
         matches = text.count(old)
 
         if matches == 0:
-            return "ERR: no exact match found\n"
+            return "ERROR: no exact match found\n"
         if matches > 1:
-            return "ERR: more than one exact match found\n"
+            return "ERROR: more than one exact match found\n"
 
         file_path.write_text(text.replace(old, new), encoding="utf-8")
         return "[success]\n"
@@ -299,12 +299,12 @@ def tool_apply_patch(args, diff):
     patches = parse_patch(diff)
 
     if not patches:
-        return 'ERR: No unified diff hunks found.\n'
+        return 'ERROR: No unified diff hunks found.\n'
 
     groups = group_patches(patches)
 
     if not groups:
-        return 'ERR: No files to patch.\n'
+        return 'ERROR: No files to patch.\n'
 
     output_buffer = StringIO()
     with redirect_stdout(output_buffer), redirect_stderr(output_buffer):
@@ -317,7 +317,7 @@ def tool_apply_patch(args, diff):
 
     response = output_buffer.getvalue()
 
-    return response + '[success]\n' if ok else response + 'ERR: Failed to apply patch:\n'
+    return response + '[success]\n' if ok else response + 'ERROR: Failed to apply patch:\n'
 
 
 def tool_write_file(args, file, content):
@@ -333,13 +333,13 @@ def tool_write_file(args, file, content):
     try:
         base_dir, abs_path = sanitize_path(args, file)
         if base_dir is None:
-            return 'ERR: illegal path\n'
+            return 'ERROR: illegal path\n'
 
         Path(abs_path).write_text(content, encoding='utf-8')
         return '[success]\n'
 
     except Exception as exc:
-        return f'ERR: {exc}\n'
+        return f'ERROR: {exc}\n'
 
 
 def tool_append_to_file(args, file, content):
@@ -355,7 +355,7 @@ def tool_append_to_file(args, file, content):
     try:
         base_dir, abs_path = sanitize_path(args, file)
         if base_dir is None:
-            return 'ERR: illegal path\n'
+            return 'ERROR: illegal path\n'
 
         with Path(abs_path).open('a', encoding='utf-8') as f:
             f.write(content)
@@ -363,7 +363,7 @@ def tool_append_to_file(args, file, content):
         return '[success]\n'
 
     except Exception as exc:
-        return f'ERR: {exc}\n'
+        return f'ERROR: {exc}\n'
 
 
 def tool_read_file(args, file, start_line, end_line):
@@ -380,7 +380,7 @@ def tool_read_file(args, file, start_line, end_line):
     end = int(end_line)
 
     if start > end:
-        return 'ERR: illegal range\n'
+        return 'ERROR: illegal range\n'
 
     try:
         base_dir, abs_path = sanitize_path(args, file)
@@ -410,16 +410,16 @@ def tool_list_files(args, dir):
     try:
         base_dir, abs_path = sanitize_path(args, dir)
         if base_dir is None:
-            return "ERR: illegal path\n"
+            return "ERROR: illegal path\n"
 
         directory = Path(abs_path)
         if not directory.is_dir():
-            return "ERR: dir is not a directory\n"
+            return "ERROR: dir is not a directory\n"
 
         return '\n'.join(sorted(entry.name for entry in directory.iterdir())) + '\n'
 
     except Exception as exc:
-        return f"ERR: {exc}\n"
+        return f"ERROR: {exc}\n"
 
 
 def tool_grep(args, regex, path):
@@ -435,10 +435,10 @@ def tool_grep(args, regex, path):
 
     realrepo, realpath = sanitize_path(args, path)
     if realpath is None:
-        return 'ERR: illegal path\n'
+        return 'ERROR: illegal path\n'
 
     if not os.path.exists(realpath):
-        return 'ERR: path not found\n'
+        return 'ERROR: path not found\n'
 
     # XXX: "-C2" has been chosen at random
     grep = subprocess.Popen(['ag', '-C2', '-H',
@@ -455,7 +455,7 @@ def tool_grep(args, regex, path):
 
     # discard excessively long output to prevent review FAILs
     if len(out) > args.max_tokens * 4 / 5:
-        return 'ERR: output too long\n'
+        return 'ERROR: output too long\n'
     
     return out
 
@@ -485,16 +485,16 @@ def tool_read_man_page(args, section, page, start_line, end_line):
     page = page.strip()
 
     if MAN_SECTION_RE.match(str(section)) is None:
-        return 'ERR: illegal man section\n'
+        return 'ERROR: illegal man section\n'
 
     if MAN_PAGE_RE.match(str(page)) is None:
-        return 'ERR: illegal man page\n'
+        return 'ERROR: illegal man page\n'
 
     start = int(start_line)
     end = int(end_line)
 
     if start > end:
-        return 'ERR: illegal range\n'
+        return 'ERROR: illegal range\n'
 
     # Neutralize any funny stuff inherited from the environment.
     env = dict(os.environ)
