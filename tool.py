@@ -456,6 +456,9 @@ def tool_grep(args, regex, path):
     if len(out) > args.max_tokens * 4 / 5:
         return 'ERROR: output too long\n'
     
+    if len(out) == 0:
+        return '[no matches]\n'
+
     return out
 
 
