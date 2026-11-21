@@ -259,14 +259,14 @@ def tool_replace_text(args, file, old, new):
 
     file = file.strip()
 
+    base_dir, abs_path = sanitize_path(args, file)
+    if base_dir is None:
+        return "ERROR: illegal file path\n"
+
+    if old == '':
+        return 'ERROR: old text must not be empty\n'
+
     try:
-        base_dir, abs_path = sanitize_path(args, file)
-        if base_dir is None:
-            return "ERR: illegal file path\n"
-
-        if old == '':
-            return 'ERR: old text must not be empty\n'
-
         file_path = Path(abs_path)
         text = file_path.read_text(encoding="utf-8")
         matches = text.count(old)
@@ -280,7 +280,7 @@ def tool_replace_text(args, file, old, new):
         return "[success]\n"
 
     except Exception as exc:
-        return f"ERR: {exc}\n"
+        return f"ERROR: {str(exc).replace(base_dir + os.sep, '')}\n"
 
 
 def tool_apply_patch(args, diff):
@@ -382,20 +382,19 @@ def tool_read_file(args, file, start_line, end_line):
     if start > end:
         return 'ERROR: illegal range\n'
 
+    base_dir, abs_path = sanitize_path(args, file)
+    if base_dir is None:
+        return 'ERROR: illegal path\n'
+
+    if start > end:
+        raise ValueError
+
     try:
-        base_dir, abs_path = sanitize_path(args, file)
-        if base_dir is None:
-            return 'ERR: illegal path\n'
-
-        if start > end:
-            raise ValueError
-
         lines = Path(abs_path).read_text(encoding='utf-8').split('\n')
-        
         return '\n'.join(lines[start-1:end]) + '\n'
 
     except Exception as exc:
-        return f'ERR: {exc}\n'
+        return f'ERROR: {str(exc).replace(base_dir + os.sep, "")}\n'
 
 
 def tool_list_files(args, dir):
