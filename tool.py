@@ -284,7 +284,7 @@ def tool_replace_text(args, file, old, new):
 
 
 def tool_apply_patch(args, diff):
-    """Apply a unified diff. Small inaccuracies in line counts are acceptable.
+    """Apply a unified diff. Hunks must have line numbers. Small inaccuracies in line counts are acceptable.
 
     Args:
         diff: Unified diff.
@@ -471,7 +471,7 @@ MAN_SECTION_RE = re.compile(r'^[1-9][a-zA-Z]*$')
 MAN_PAGE_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._+-]*$')
 
 def tool_read_man_page(args, section, page, start_line, end_line):
-    """Read a man page.
+    """Read a Linux man page.
 
     Args:
         section: man section (1-9)
