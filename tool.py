@@ -211,20 +211,20 @@ def tool_grep_code(args, branch, regex, path):
 
     return out
 
-def tool_get_excerpt(args, branch, file, start_line, end_line):
+def tool_get_excerpt(args, branch, file, start, end):
     """Get an excerpt from a file.
 
     Args:
         branch: Git branch to search.
         file: Relative path to file.
-        start_line: First line of excerpt.
-        end_line: Last line of excerpt.
+        start: First line of excerpt.
+        end: Last line of excerpt.
     """
 
     branch = branch.strip()
     file = file.strip()
-    start = int(start_line)
-    end = int(end_line)
+    start = int(start)
+    end = int(end)
 
     if start > end:
         return 'ERROR: illegal range\n'
