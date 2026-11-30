@@ -202,6 +202,9 @@ def tool_grep_code(args, branch, regex, path):
         # non-zero exit means nothing found, for whatever reason
         out = '[no matches]\n'
 
+    if out.endswith('\n') == False:
+        out += '\n'
+
     # discard excessively long output to prevent review FAILs
     if len(out) > args.max_tokens * 4 / 5:
         out = 'ERROR: output too long\n'
