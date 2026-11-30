@@ -171,7 +171,7 @@ def tool_grep_code(args, branch, regex, path):
 
     Args:
         branch: Git branch to search.
-        regex: Regular expression to search for (minimum 8 characters).
+        regex: Regular expression to search for (minimum 4 characters).
         path: Relative path to file or directory (mandatory).
     """
 
@@ -179,8 +179,8 @@ def tool_grep_code(args, branch, regex, path):
     regex = regex.strip()
     path = path.strip()
 
-    if len(regex) < 8:
-        return 'ERROR: regex must be at least 8 characters\n'
+    if len(regex) < 4:
+        return 'ERROR: regex must be at least 4 characters\n'
 
     realrepo, realpath = sanitize_path(args, path)
     if realpath is None:
@@ -425,12 +425,15 @@ def tool_grep(args, regex, path):
     """Search files for text matching a regular expression.
 
     Args:
-        regex: Regular expression to search for (minimum 8 characters).
+        regex: Regular expression to search for (minimum 4 characters).
         path: Relative path to file or directory (mandatory).
     """
 
     regex = regex.strip()
     path = path.strip()
+
+    if len(regex) < 4:
+        return 'ERROR: regex must be at least 4 characters\n'
 
     realrepo, realpath = sanitize_path(args, path)
     if realpath is None:
