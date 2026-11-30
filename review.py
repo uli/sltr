@@ -715,6 +715,12 @@ def apply_format_args(args):
     global log_args
     log_args = args
 
+    # replace {base} in the values of file path options with the base directory
+    base = str(args.ai_path)
+    for opt in ('review_pre', 'review_post', 'system_prompt', 'corrections'):
+        if getattr(args, opt) is not None:
+            setattr(args, opt, getattr(args, opt).replace('{base}', base))
+
     args.tool_format = 'none'
     args.system_prompt_file = None
 
