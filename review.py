@@ -582,6 +582,78 @@ def log(min, s):
     if log_args.verbose >= min:
         sys.stderr.write(s)
 
+def _config_bool(s):
+    """Interpret a config file string as a boolean."""
+    s = s.strip().lower()
+    if s in ('1', 'true', 'yes', 'on', 'y', 't'):
+        return True
+    if s in ('0', 'false', 'no', 'off', 'n', 'f', ''):
+        return False
+    raise ValueError(f'cannot interpret {s!r} as a boolean')
+
+def load_config(config_file):
+    """Read key=value parameters from a config file.
+    Blank lines and lines starting with # or ; are ignored."""
+    config = {}
+    with open(config_file) as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith('#') or line.startswith(';'):
+                continue
+            if '=' not in line:
+                continue
+            key, value = line.split('=', 1)
+            config[key.strip()] = value.strip()
+    return config
+
+def apply_config(parser, config_file):
+    """Use parameters from a config file as defaults for the parser.
+    Values given on the command line take precedence over the config file."""
+    try:
+        config = load_config(config_file)
+    except Exception as e:
+        sys.stderr.write(f'Failed to read config file {config_file}: {e}\n')
+        sys.exit(5)
+
+    for action in parser._actions:
+        if action.dest in ('config', 'help'):
+            continue
+        if action.dest not in config:
+            continue
+        if isinstance(action.default, list):
+            # append/extend options accumulate a list; not settable from a
+            # single config value
+            continue
+        val = config[action.dest]
+        if action.type is not None:
+            conv = action.type
+        elif action.const is True or isinstance(action.default, bool):
+            conv = _config_bool
+        elif isinstance(action.default, int):
+            conv = int
+        elif isinstance(action.default, float):
+            conv = float
+        else:
+            conv = None
+        if conv is not None:
+            try:
+                val = conv(val)
+            except Exception as e:
+                sys.stderr.write(f'Invalid value for {action.dest} in config file {config_file}: {e}\n')
+                sys.exit(5)
+        action.default = val
+
+def parse_with_config(parser):
+    """Parse command-line arguments, allowing them to be provided from a
+    config file via --config. Command-line values take precedence over
+    config file values."""
+    pre_parser = argparse.ArgumentParser(add_help=False)
+    pre_parser.add_argument('--config', type=str, default=None)
+    pre_args, _ = pre_parser.parse_known_args()
+    if pre_args.config is not None:
+        apply_config(parser, pre_args.config)
+    return parser.parse_args()
+
 def stdargs():
     """Returns an argument parser with the arguments common to all scripts."""
     ai_path = pathlib.Path(__file__).parent.absolute()
@@ -589,6 +661,8 @@ def stdargs():
     parser = argparse.ArgumentParser(
         formatter_class=argparse.ArgumentDefaultsHelpFormatter)
 
+    parser.add_argument('--config', type=str, default=None,
+                        help='config file with command-line parameters (key=value)')
     parser.add_argument('--host', type=str, default='localhost', help='LLM server hostname')
     parser.add_argument('--port', type=int, default=8080, help='LLM server port')
     parser.add_argument('--review_post', type=str, default=None, help='review footer text file')
@@ -878,7 +952,7 @@ if __name__ == '__main__':
                         help='syntax tag to use for input')
     parser.add_argument('--answer_only', action='store_true', help='only write the answer to output file')
     parser.add_argument('input', nargs=1, type=str, help='input file')
-    args = parser.parse_args()
+    args = parse_with_config(parser)
     apply_format_args(args)
 
     with open(args.input[0]) as f:

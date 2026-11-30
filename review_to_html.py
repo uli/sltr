@@ -121,7 +121,7 @@ if __name__ == '__main__':
                         help='use tmux to separate job outputs')
     parser.add_argument('range', type=str, nargs=1,
                         help='git commit range or file with list of commits')
-    args = parser.parse_args()
+    args = parse_with_config(parser)
 
     apply_git_args(args)
 

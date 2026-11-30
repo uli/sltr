@@ -57,6 +57,21 @@ python review.py \
 Run any of the tools with `--help` to find out about other options, e.g. for customizing the user
 and system prompts.
 
+### Config file
+
+The command-line parameters can also be read from a config file given with `--config`,
+e.g. `--config bla.conf`. The file contains `key=value` lines using the option names
+(without the leading `--`); lines starting with `#` or `;` are comments, e.g.:
+
+```conf
+host = myserver
+port = 8080
+max_tokens = 90000
+qwen35 = true
+```
+
+Values given on the command line take precedence over those in the config file.
+
 ## Prompt structure
 
 The prompts used consist of a system prompt (set via `--system_prompt`), a header

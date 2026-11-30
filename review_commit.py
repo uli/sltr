@@ -126,7 +126,7 @@ if __name__ == '__main__':
     parser = gitargs()
     parser.add_argument('-U', '--diff_lines', type=int, default=15, help='number of diff context lines')
     parser.add_argument('hash', type=str, nargs=1, help='hash of commit to review')
-    args = parser.parse_args()
+    args = parse_with_config(parser)
 
     apply_git_args(args)
 
