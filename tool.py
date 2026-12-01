@@ -198,9 +198,12 @@ def tool_grep_code(args, branch, regex, path):
             '-p',	# function context
             # pass regex as option, not positional to prevent injection
             '-e', regex, branch, '--', relpath)
-    except exc.GitCommandError:
-        # non-zero exit means nothing found, for whatever reason
-        out = '[no matches]\n'
+    except exc.GitCommandError as e:
+        # exit 1 means nothing found
+        if e.status == 1:
+            out = f'[no matches]\n'
+        else:
+            out = f'ERROR: {e}\n'
 
     if out.endswith('\n') == False:
         out += '\n'
