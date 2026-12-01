@@ -242,7 +242,12 @@ def handle_qwen3x_tool_call(args, final_prompt, n_predict, output):
     # idea what's going on there.
     tool_res = ('<|im_end|>\n<|im_start|>user\n<tool_response>\n' +
                 response +
-                '</tool_response>\n<|im_end|>\n<|im_start|>assistant\n<think>\n')
+                '</tool_response>\n')
+
+    if args.budget:
+        tool_res += f'{int(args.max_tokens*args.budget_reason - ct)} tokens left until context reset.\n'
+
+    tool_res += '<|im_end|>\n<|im_start|>assistant\n<think>\n'
 
     output += tool_res
     log_tool(tool_res)
