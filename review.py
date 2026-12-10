@@ -244,7 +244,7 @@ def handle_qwen3x_tool_call(args, final_prompt, n_predict, output):
                 response +
                 '</tool_response>\n')
 
-    if args.budget:
+    if args.budget and args.report_budget:
         tool_res += f'{int(args.max_tokens*args.budget_reason - ct)} tokens left until context reset.\n'
 
     tool_res += '<|im_end|>\n<|im_start|>assistant\n<think>\n'
@@ -699,6 +699,7 @@ def stdargs():
     parser.add_argument('--budget', action='store_true', help='enable reasoning budget enforcement')
     parser.add_argument('--budget_tool', type=float, default=0.95, help='max context fill for tool calls')
     parser.add_argument('--budget_reason', type=float, default=0.9, help='max context fill for reasoning')
+    parser.add_argument('--report_budget', action='store_true', help='inform the LLM about the remaining token budget')
     parser.add_argument('--ai_path', type=str, default=ai_path, help='autoreview base directory')
     parser.add_argument('--no_filter', action='store_true', help='do not remove developer information from commit')
     parser.add_argument('--no_prompt_comments', action='store_true', help='do not remove lines starting with # from prompts')
