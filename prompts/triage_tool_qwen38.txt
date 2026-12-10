@@ -46,7 +46,6 @@ A patch may be backported at the maintainer's discretion (CHECK) if the issue it
 - it prevents local privilege escalation
 - it prevents local denial of service attacks
 - it fixes leaks of internal kernel memory to userspace
-- it corrects a violation of specifications defined outside the kernel
 
 A patch must not be backported (IGNORE) if:
 #
@@ -66,6 +65,8 @@ A patch must not be backported (IGNORE) if:
 - it fixes an issue that exclusively affects kernels compiled with Clang/LLVM
 - it exclusively fixes an issue caused by a GFP_KERNEL memory allocation failure
 - it exclusively fixes an issue in the error path during device probing
+- it corrects a violation of specifications defined outside the kernel
+- it exclusively fixes an issue triggered by unloading of kernel modules
 
 As your answer, give one or two sentences explaining your reasoning.
 # Make it easier to manually review if the analysis is valid.
