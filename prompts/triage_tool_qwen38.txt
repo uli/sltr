@@ -49,20 +49,33 @@ A patch may be backported at the maintainer's discretion (CHECK) if the issue it
 
 A patch must not be backported (IGNORE) if:
 #
+# unsupported code
 # valid for SLTS 4.19; adjust this for newer branches
 - it exclusively touches architecture-specific code for architectures other than arm, arm64, and x86
-#
 - it fixes code under the staging directory
+#
 - the issue it fixes does not affect the {branch_0} kernel code
+#
+# no need to worry about maintainability in a kernel that is no longer developed
 - it does not correct an actual bug, i.e. it solely serves future-proofing or maintainibility
+#
+# actual bugs too minor to be bothered with
 - it only fixes a minor resource leak, for instance during initialization or deinitialization of a device
+#
 - it only implements new features
 - it implements support for additional hardware
+#
+# non-bugs
 - it does not contain any functional changes
 - it solely consists of refactoring changes
 - it fixes cosmetic issues only, such as typos or spurious warnings
+#
+# explicitly forbidden
 - it changes the semantics of kernel interfaces visible from userspace if userspace can reasonably be believed to rely on these semantics
+#
 - it fixes an issue that exclusively affects kernels compiled with Clang/LLVM
+#
+# technically correct fixes not providing any benefit in deployed systems
 - it exclusively fixes an issue caused by a GFP_KERNEL memory allocation failure
 - it exclusively fixes an issue in the error path during device probing
 - it corrects a violation of specifications defined outside the kernel
