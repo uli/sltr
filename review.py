@@ -432,6 +432,8 @@ def complete_raw(args, final_prompt, n_predict=131072, output=''):
                             'max_tokens': args.max_tokens - toks,
                             'cache_prompt': True,
                             'stream': True,
+                            'skip_special_tokens': False,
+                            'spaces_between_special_tokens': False,
                             'extra_body': args.overrides,
                         }, stream=True)
 
