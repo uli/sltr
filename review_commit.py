@@ -108,7 +108,7 @@ def gitargs():
     parser.add_argument('--notes', type=str, default=None, help='file with per-commit notes')
     parser.add_argument('--note_end_regex', type=str, default=r'^\*\* ', help='regex matching an end-of-note marker')
     parser.add_argument('--note_header', type=str, help='header string for notes',
-        default="Take the maintainer's notes into account when backporting (if correct and applicable) and amend the patch accordingly if necessary:")
+        default="Notes on this commit that have been taken during earlier {branch} backport review/triage runs:")
     return parser
 
 def apply_git_args(args):
@@ -119,6 +119,7 @@ def apply_git_args(args):
     if args.notes is not None:
         with open(args.notes) as f:
             args.note_lines = f.read().split('\n')
+        args.note_header = args.note_header.replace('{branch}', args.branches[0])
     else:
         args.note_lines = []
 
