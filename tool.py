@@ -634,6 +634,7 @@ def _qwen_schema(schema):
             "type": "function",
             "function": {
                 "name": schema["name"],
+                "description": schema["description"],
                 "arguments": arguments,
             },
         },
