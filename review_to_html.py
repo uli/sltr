@@ -22,7 +22,10 @@ tmux_panes = []
 def props(args):
     # XXX: not implemented for vLLM
     try:
-        r = requests.get(url(args.host, args.port) + '/props')
+        if args.vllm == True:
+            r = requests.get(url(args.host, args.port) + '/v1/models')
+        else:
+            r = requests.get(url(args.host, args.port) + '/props')
     except Exception as e:
         sys.stderr.write('Failed to connect to server: ' + str(e) + '\n')
         sys.exit(2)
